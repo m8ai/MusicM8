@@ -17,6 +17,10 @@ npm start
 
 Dann http://localhost:8080 öffnen. Fortschritt liegt im `localStorage` des Browsers.
 
+## GitHub Pages
+
+Settings → Pages → „Deploy from a branch“, Branch auswählen, Ordner `/ (root)`. Die App liegt dann unter https://m8ai.github.io/MusicM8/ und wird bei jedem Push auf diesen Branch neu veröffentlicht.
+
 ## Tests
 
 ```bash
