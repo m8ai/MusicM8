@@ -2,10 +2,10 @@
 
 Web-App zum Lernen von Teenage Engineering EP-133 K.O. II, Yamaha SEQTRAK und M-VAVE FM-1.
 
-- **Pro Gerät:** nachgebautes Bedienfeld zum Spielen, Kurs mit Schritten, Spickzettel mit Suche. Beim FM-1 zusätzlich ein FM-Labor.
-- **Zusammen:** Rollenverteilung zum Anhören und sechs Setups mit Kabeln und Bedienschritten.
+- **Pro Gerät:** nachgebautes Bedienfeld zum Spielen, Kurs mit Schritten, Spickzettel mit Suche. Beim FM-1 zusätzlich ein FM-Labor und eine Auswahl der Firmware (V16 oder bis V15), die Kurs, Spickzettel und Setups anpasst.
+- **Zusammen:** Rollenverteilung zum Anhören und sechs Setups mit Kabeln und Bedienschritten, dazu eine Einkaufsliste, die zeigt, welche Setups schon gehen.
 - **Üben:** Beat-Werkstatt, Echo (Gehörspiel), Bedien-Quiz.
-- **Kindermodus:** eigene Missionen, Vorlesen, vier Figuren mit eigenen Sternen.
+- **Kindermodus:** Missionen zum Aufwärmen und für Profis (ab etwa 8 Jahren), Aufgaben zu zweit, Vorlesen auf Wunsch, vier Figuren mit eigenen Sternen.
 
 ## Starten
 
@@ -42,6 +42,6 @@ node tests/e2e.cjs http://localhost:8080 klang
 
 ## Grundlage und Grenzen
 
-Die Inhalte stammen aus dem Online-Guide zum K.O. II, dem User Guide zum SEQTRAK und dem Handbuch zum FM-1 (Juni 2026). Die Abläufe wurden nicht an echten Geräten geprüft. Neuere FM-1-Firmware (V16) kann abweichen. Klänge und Bedienfelder sind eigene, vereinfachte Nachbildungen; das Projekt steht in keiner Verbindung zu den Herstellern.
+Die Inhalte stammen aus dem Online-Guide zum K.O. II, dem User Guide zum SEQTRAK und dem Handbuch zum FM-1 (August 2026, Stand V15). Was V16 beim FM-1 ändert, stammt aus den Versionshinweisen von M-VAVE; wo diese keinen Knopf nennen, sagt die App das. Die Abläufe wurden nicht an echten Geräten geprüft. Klänge und Bedienfelder sind eigene, vereinfachte Nachbildungen; das Projekt steht in keiner Verbindung zu den Herstellern.
 
 Schrift: Rubik, SIL Open Font License (`fonts/OFL.txt`).

@@ -3,7 +3,7 @@ import { createSim } from './sims.js';
 import { parse, flatten, GROUPS, GROUP_LABEL } from './combo.js';
 import * as A from './audio.js';
 import ep from './data/ep.js'; import sq from './data/sq.js'; import fm from './data/fm.js';
-import { ROLES, SETUPS, BEATS, KID_BEATS } from './data/together.js';
+import { ROLES, SETUPS, BEATS, KID_BEATS, SHOP, DUO } from './data/together.js';
 
 const DEV = { ep, sq, fm }, LIST = [ep, sq, fm], bySlug = s => LIST.find(d => d.slug === s);
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -11,14 +11,19 @@ const view = $('#view');
 
 /* ---------- Gespeicherter Zustand (nur in diesem Browser) ---------- */
 const KEY = 'musicm8';
-const st = Object.assign({ kids: false, kid: 'fuchs', done: {}, stars: {}, voice: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const st = Object.assign({ kids: false, kid: 'fuchs', done: {}, stars: {}, voice: false, fw: 16, have: {}, mate: 'eule' }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* privater Modus */ } };
 const who = () => st.kids ? st.kid : 'gross';
 const isDone = (d, i) => !!st.done[who()]?.[d + i];
 const setDone = (d, i) => { const o = st.done[who()] ||= {}, fresh = !o[d + i]; o[d + i] = 1; if (fresh && st.kids) star(); save(); };
 const star = () => { st.stars[st.kid] = (st.stars[st.kid] || 0) + 1; save(); header(); };
 const lessons = d => st.kids ? d.kids : d.lessons;
-const count = d => lessons(d).filter((_, i) => isDone(d.id, i)).length;
+// Lektionen mit fw gelten nur für eine FM-1-Firmware. Der Index bleibt fest, damit Links und Fortschritt stimmen.
+const fits = x => !x.fw || x.fw === st.fw;
+const shown = d => lessons(d).map((l, i) => ({ l, i, p: l.pos ?? i })).filter(x => fits(x.l)).sort((a, b) => a.p - b.p);
+const count = d => shown(d).filter(x => isDone(d.id, x.i)).length;
+const fwPick = () => `<fieldset class="seg"><legend>Firmware auf deinem FM-1</legend>${[[16, 'V16'], [15, 'bis V15']].map(([v, n]) => `<label><input type="radio" name="fw" value="${v}" ${st.fw === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>`;
+const onFw = f => $$('[name=fw]').forEach(x => x.onchange = () => { st.fw = +x.value; save(); f(); });
 
 /* ---------- Vorlesen ---------- */
 const canSpeak = 'speechSynthesis' in window;
@@ -74,8 +79,8 @@ window.addEventListener('hashchange', route);
 
 /* ---------- Start ---------- */
 function home() {
-  const field = d => { const n = count(d), L = lessons(d), next = L.findIndex((_, i) => !isDone(d.id, i)); return `<a class="field ${d.id}" href="#${d.slug}"><div class="ftext"><h2>${d.name}</h2><p>${st.kids ? d.kidIntro : d.kind + ' von ' + d.maker}</p>
-<span class="prog" role="img" aria-label="${n} von ${L.length} geschafft">${L.map((_, i) => `<i class="${isDone(d.id, i) ? 'on' : ''}"></i>`).join('')}</span><b class="go">${next < 0 ? 'Alles geschafft' : n ? 'Weiter: ' + L[next].t : 'Loslegen'}</b></div><div class="fpic" data-still="${d.id}"></div></a>`; };
+  const field = d => { const n = count(d), L = shown(d), next = L.findIndex(x => !isDone(d.id, x.i)); return `<a class="field ${d.id}" href="#${d.slug}"><div class="ftext"><h2>${d.name}</h2><p>${st.kids ? d.kidIntro : d.kind + ' von ' + d.maker}</p>
+<span class="prog" role="img" aria-label="${n} von ${L.length} geschafft">${L.map(x => `<i class="${isDone(d.id, x.i) ? 'on' : ''}"></i>`).join('')}</span><b class="go">${next < 0 ? 'Alles geschafft' : n ? 'Weiter: ' + L[next].l.t : 'Loslegen'}</b></div><div class="fpic" data-still="${d.id}"></div></a>`; };
   view.innerHTML = `${st.kids ? `<section class="band kidpick"><h1>Wer spielt heute?</h1><div class="faces">${Object.entries(FACES).map(([k, f]) => `<button data-kid="${k}" aria-pressed="${k === st.kid}">${face(k, 72)}<span>${f[0]}</span><small>${st.stars[k] || 0} ${STAR}</small></button>`).join('')}</div>${canSpeak ? `<label class="tick"><input type="checkbox" id="voice" ${st.voice ? 'checked' : ''}> Aufgaben automatisch vorlesen</label>` : ''}</section>`
     : `<section class="band lead"><h1>Drei Geräte, Knopf für Knopf</h1><p>Such dir ein Gerät aus. Du übst auf dem Nachbau im Browser oder machst jeden Schritt gleich am echten Gerät mit.</p></section>`}
 <section class="fields">${LIST.map(field).join('')}</section>
@@ -83,7 +88,7 @@ function home() {
 ${st.kids ? '' : `<section class="band"><h2>Bevor die Kinder loslegen</h2><div class="cols"><div><h3>Leise anfangen</h3><p>Lautstärke vor dem Einschalten herunterdrehen, besonders mit Kopfhörern. Alle drei Geräte haben auch einen eingebauten Lautsprecher.</p></div>
 <div><h3>K.O. II schützen</h3><p>Halte beim Einschalten MAIN. Im Sperrmodus darf alles ausprobiert werden, beim Neustart ist es wieder wie vorher.</p></div>
 <div><h3>SEQTRAK schützen</h3><p>Er speichert automatisch. Sichere deine Projekte vorher in der App und gib den Kindern ein eigenes, etwa Projekt 8.</p></div>
-<div><h3>FM-1 schützen</h3><p>Nur ein langer Druck auf SAVE überschreibt ein Preset. Eigene Klänge vorher notieren oder ungenutzte Plätze nehmen.</p></div></div><p class="muted">Den Kindermodus schaltest du oben rechts ein. Er hat eigene Missionen, liest vor und zählt Sterne für vier Figuren. Fortschritt bleibt nur in diesem Browser.</p></section>`}`;
+<div><h3>FM-1 schützen</h3><p>Klänge überschreibt nur SAVE, bis V15 lang gedrückt, ab V16 über ein Menü. Patterns des Sequencers sichert es bis V15 von selbst.</p></div></div><p class="muted">Den Kindermodus schaltest du oben rechts ein. Er hat eigene Missionen zum Aufwärmen und für Profis, Aufgaben zu zweit, liest auf Wunsch vor und zählt Sterne für vier Figuren. Fortschritt bleibt nur in diesem Browser.</p></section>`}`;
   $$('[data-still]').forEach(n => n.append(createPanel(n.dataset.still, () => {}, { still: true }).el));
   $$('[data-kid]').forEach(b => b.onclick = () => { st.kid = b.dataset.kid; save(); A.ding(); route(); });
   if ($('#voice')) $('#voice').onchange = e => { st.voice = e.target.checked; save(); };
@@ -92,27 +97,28 @@ ${st.kids ? '' : `<section class="band"><h2>Bevor die Kinder loslegen</h2><div c
 
 /* ---------- Gerät ---------- */
 const infoOf = (d, id) => { const i = d.info[id] || d.info[Object.keys(GROUPS).find(g => d.info[g] && GROUPS[g].includes(id))]; return i[st.kids ? 1 : 0]; };
-function mountPanel(d, host, { onEvent = () => {}, msg = () => {} } = {}) {
+function mountPanel(d, host, { onEvent = () => {}, msg = () => {}, fw = st.fw } = {}) {
   let sim; const p = createPanel(d.id, e => {
     const r = onEvent(e); if (e.type === 'down') sim.down(e.id, { hold: r === 'hold' }); if (e.type === 'up') sim.up(e.id); if (e.type === 'turn') sim.turn(e.id, e.delta); if (e.type === 'tapknob') { if (r !== 'press' && !isPressKnob(d.id, e.id)) { p.spin(e.id, 1); sim.turn(e.id, 1); } } if (e.type === 'slide') sim.slide(e.id, e.value);
     onEvent({ type: 'after' });
   }, { names: d.names });
-  host.append(p.el); sim = createSim(d.id, p, msg); cleanup.push(() => { sim.stop(); sim.off?.(); p.destroy(); }); return { p, sim };
+  host.append(p.el); sim = createSim(d.id, p, msg, { fw }); cleanup.push(() => { sim.stop(); sim.off?.(); p.destroy(); }); return { p, sim };
 }
 const isPressKnob = (dev, id) => dev === 'sq' && !/^(sk\d|fxk)$/.test(id);
+const lessonList = (d, L, from = 0) => `<ol class="lessons">${L.map(({ l, i }, k) => `<li><a href="#${d.slug}-${i + 1}" class="${isDone(d.id, i) ? 'done' : ''}"><span class="num ${d.id}">${isDone(d.id, i) ? (st.kids ? STAR : CHECK) : from + k + 1}</span><span><b>${l.t}</b><small>${l.s.length} Schritte${l.min ? ', etwa ' + l.min + ' Minuten' : ''}</small></span></a></li>`).join('')}</ol>`;
 function device(d) {
-  const L = lessons(d);
+  const L = shown(d), easy = L.filter(x => !x.l.pro), pro = L.filter(x => x.l.pro);
   view.innerHTML = `<section class="band dev ${d.id}"><div class="devhead"><h1>${d.name}</h1><p>${st.kids ? d.kidIntro : d.intro}</p></div><div class="stage" id="stage"></div>
 <div class="strip" aria-live="polite"><div id="strip"><b>${st.kids ? 'Drück irgendwo drauf!' : 'Frei spielen'}</b><span>${st.kids ? 'Jeder Knopf erzählt dir, was er kann.' : d.play}</span></div>${st.kids ? speakBtn() : ''}</div></section>
-<section class="band"><h2>${st.kids ? 'Deine Missionen' : 'Kurs'}</h2>${d.caveat && !st.kids ? `<p class="muted">${d.caveat}</p>` : ''}<ol class="lessons">${L.map((l, i) => `<li><a href="#${d.slug}-${i + 1}" class="${isDone(d.id, i) ? 'done' : ''}"><span class="num ${d.id}">${isDone(d.id, i) ? (st.kids ? STAR : CHECK) : i + 1}</span><span><b>${l.t}</b><small>${l.s.length} Schritte${l.min ? ', etwa ' + l.min + ' Minuten' : ''}</small></span></a></li>`).join('')}</ol></section>
+<section class="band"><h2>${st.kids ? 'Zum Aufwärmen' : 'Kurs'}</h2>${d.id === 'fm' && !st.kids ? `${fwPick()}<p class="muted">Nicht sicher? Blättere in GLO mit SELECT bis zur letzten Seite: Ab V16 steht dort die Version. ${st.fw === 16 ? 'Was V16 ändert, stammt aus den Versionshinweisen von M-VAVE. Ein Handbuch zu V16 gibt es offenbar noch nicht, deshalb bleiben einzelne Knöpfe offen.' : 'Vor einem Update auf V16 eigene Klänge sichern oder notieren. Einen Export zum Computer gibt es erst mit V16.'}</p>` : ''}${lessonList(d, easy)}${pro.length ? `<h2 class="gap">Profi-Missionen</h2>${lessonList(d, pro, easy.length)}` : ''}</section>
 ${d.id === 'fm' && !st.kids ? '<section class="band tint" id="lab"></section>' : ''}
-${st.kids ? '' : `<section class="band ${d.id === 'fm' ? '' : 'tint'}"><div class="rowhead"><h2>Spickzettel</h2><input id="q" type="search" placeholder="Suchen, etwa kopieren" aria-label="Spickzettel durchsuchen"></div><div class="cheats" id="cheats"></div><p class="muted">Quelle: <a href="${d.source[1]}">${d.source[0]}</a></p></section>`}
+${st.kids ? '' : `<section class="band ${d.id === 'fm' ? '' : 'tint'}"><div class="rowhead"><h2>Spickzettel</h2><input id="q" type="search" placeholder="Suchen, etwa kopieren" aria-label="Spickzettel durchsuchen"></div><div class="cheats" id="cheats"></div><p class="muted">Quelle: ${[d.source, d.source2].filter(Boolean).map(s => `<a href="${s[1]}">${s[0]}</a>`).join(' und ')}</p></section>`}
 <section class="band ${d.id}"><h2>${st.kids ? 'Finde den Knopf' : 'Kennst du dich aus?'}</h2><div id="quiz"><button class="btn" id="qgo">${st.kids ? 'Spiel starten' : 'Quiz starten'}</button></div></section>`;
   let cur = ''; const strip = $('#strip');
   mountPanel(d, $('#stage'), { onEvent: e => { if (e.type === 'down' && e.id !== cur) { cur = e.id; strip.innerHTML = `<b>${d.names[cur]}</b><span>${infoOf(d, cur)}</span>`; } }, msg: t => { strip.innerHTML = `<b>${d.names[cur] || ''}</b><span>${t}</span>`; } });
   const s = $('[data-say]', $('.strip')); if (s) s.onclick = () => say(strip.textContent);
-  if ($('#cheats')) { const draw = q => { const f = q.trim().toLowerCase(), h = d.cheats.map(([t, r]) => [t, r.filter(([c, x]) => !f || (x + ' ' + t + ' ' + chips(d.id, c).replace(/<[^>]+>/g, ' ')).toLowerCase().includes(f))]).filter(x => x[1].length); $('#cheats').innerHTML = h.map(([t, r]) => `<div><h3>${t}</h3><dl>${r.map(([c, x]) => `<dt>${chips(d.id, c)}</dt><dd>${x}</dd>`).join('')}</dl></div>`).join('') || '<p>Nichts gefunden. Versuch ein anderes Wort.</p>'; }; draw(''); $('#q').oninput = e => draw(e.target.value); }
-  if ($('#lab')) lab($('#lab'));
+  if ($('#cheats')) { const draw = q => { const f = q.trim().toLowerCase(), h = d.cheats.map(([t, r]) => [t, r.filter(([c, x, fw]) => fits({ fw }) && (!f || (x + ' ' + t + ' ' + chips(d.id, c).replace(/<[^>]+>/g, ' ')).toLowerCase().includes(f)))]).filter(x => x[1].length); $('#cheats').innerHTML = h.map(([t, r]) => `<div><h3>${t}</h3><dl>${r.map(([c, x]) => `<dt>${chips(d.id, c)}</dt><dd>${x}</dd>`).join('')}</dl></div>`).join('') || '<p>Nichts gefunden. Versuch ein anderes Wort.</p>'; }; draw(''); $('#q').oninput = e => draw(e.target.value); }
+  if ($('#lab')) lab($('#lab')); onFw(() => { const y = scrollY; route(); scrollTo(0, y); });
   $('#qgo').onclick = () => finder($('#quiz'), d);
 }
 
@@ -121,7 +127,7 @@ function lesson(d, li) {
   const l = lessons(d)[li]; let i = 0;
   view.className = 'lesson'; view.innerHTML = `<section class="band dev ${d.id}"><div class="coach"><div class="coachtop"><a class="back" href="#${d.slug}">${d.name}</a><span class="dots">${l.s.map(() => '<i></i>').join('')}</span></div><h1>${l.t}</h1><div class="task" aria-live="polite"><p id="txt"></p>${speakBtn()}</div><div id="chips" class="chips"></div><p id="note" class="note"></p><div class="actions"><button class="btn ghost" id="prev">Zurück</button><button class="btn" id="next">Weiter</button><span id="hint"></span></div></div><div class="stage" id="stage"></div></section>${l.lab && !st.kids ? '<section class="band tint" id="lab"></section>' : ''}`;
   let queue = [], at = 0, timer = null; const hint = $('#hint'), next = $('#next');
-  const { p, sim } = mountPanel(d, $('#stage'), { msg: () => {}, onEvent });
+  const { p, sim } = mountPanel(d, $('#stage'), { msg: () => {}, onEvent, fw: l.fw });
   const want = () => queue[at];
   const paint = () => { const w = want(); p.mark(w ? (w.ids.length > 1 ? w.ids : [w.id]) : []); $$('#chips .cap').forEach((c, n) => { c.classList.toggle('ok', n < at); c.classList.toggle('now', n === at); }); };
   const advance = () => { if (queue[at]?.release) setTimeout(() => sim.release(), 0); at++; if (at >= queue.length) { next.classList.add('pulse'); hint.textContent = st.kids ? 'Super!' : 'Passt.'; A.ding(); } paint(); };
@@ -142,8 +148,8 @@ function lesson(d, li) {
     $('#prev').disabled = !i; next.textContent = i === l.s.length - 1 ? 'Fertig' : 'Weiter'; $$('.dots i').forEach((x, k) => x.className = k < i ? 'on' : k === i ? 'cur' : ''); paint(); autoSay(s.t);
   };
   const finish = () => {
-    setDone(d.id, li); A.cheer(); p.mark(); const nx = lessons(d)[li + 1];
-    $('.coach').innerHTML = `<div class="fin">${st.kids ? `<div class="burst">${face(st.kid, 96)}${STAR.repeat(5)}</div>` : ''}<h1>${st.kids ? 'Geschafft! Ein Stern für dich.' : 'Lektion geschafft'}</h1><p>${st.kids ? 'Kannst du das auch auf dem echten Gerät?' : 'Jetzt lohnt sich ein Durchlauf am echten Gerät. Unten kannst du weiterspielen.'}</p><div class="actions">${nx ? `<a class="btn" href="#${d.slug}-${li + 2}">${nx.t}</a>` : ''}<a class="btn ghost" href="#${d.slug}">Zur Übersicht</a></div></div>`; autoSay('Geschafft! Ein Stern für dich.');
+    setDone(d.id, li); A.cheer(); p.mark(); const L = shown(d), nx = L[L.findIndex(x => x.i === li) + 1];
+    $('.coach').innerHTML = `<div class="fin">${st.kids ? `<div class="burst">${face(st.kid, 96)}${STAR.repeat(5)}</div>` : ''}<h1>${st.kids ? 'Geschafft! Ein Stern für dich.' : 'Lektion geschafft'}</h1><p>${st.kids ? 'Kannst du das auch auf dem echten Gerät?' : 'Jetzt lohnt sich ein Durchlauf am echten Gerät. Unten kannst du weiterspielen.'}</p><div class="actions">${nx ? `<a class="btn" href="#${d.slug}-${nx.i + 1}">${nx.l.t}</a>` : ''}<a class="btn ghost" href="#${d.slug}">Zur Übersicht</a></div></div>`; autoSay('Geschafft! Ein Stern für dich.');
   };
   next.onclick = () => i < l.s.length - 1 ? show(i + 1) : finish(); $('#prev').onclick = () => i && show(i - 1);
   const s = $('[data-say]'); if (s) s.onclick = () => say(l.s[i].t);
@@ -213,18 +219,28 @@ function wires(s) {
   const ports = {}; s.wires.forEach(([a, pa, b, pb]) => { const key = [a, b].sort().join(); (ports[a] ||= []).push(pa); (ports[b] ||= []).push(pb); });
   return `<div class="scroll"><svg class="wires" viewBox="0 0 ${W} 150" role="img" aria-label="${s.wires.map(w => `${DEV[w[0]].name} ${w[1]} an ${DEV[w[2]].name} ${w[3]}`).join(', ') || 'Keine Kabel'}">${lines}${ord.map(d => `<g><rect x="${X[d]}" y="8" width="${bw}" height="134" rx="12" fill="${fill[d]}"/><text x="${X[d] + bw / 2}" y="${ports[d] ? 52 : 82}" text-anchor="middle" font-size="22" font-weight="700" fill="#17181a">${DEV[d].name.replace('EP-133 ', '')}</text>${[...new Set(ports[d] || [])].map((p, i) => `<text x="${X[d] + bw / 2}" y="${80 + i * 20}" text-anchor="middle" font-size="15" fill="#17181a">${p}</text>`).join('')}</g>`).join('')}</svg></div>`;
 }
+function duo() {
+  if (st.mate === st.kid) st.mate = Object.keys(FACES).find(k => k !== st.kid);
+  const nm = k => FACES[k][0], host = $('#duo');
+  host.innerHTML = `<h2>Aufgaben zu zweit</h2><p>${nm(st.kid)} spielt mit:</p><div class="mates">${Object.keys(FACES).filter(k => k !== st.kid).map(k => `<button data-mate="${k}" aria-pressed="${k === st.mate}">${face(k, 48)}<span>${nm(k)}</span></button>`).join('')}</div>
+<div class="duos">${DUO.map((x, i) => { const ok = st.done[st.kid]?.['duo' + i] && st.done[st.mate]?.['duo' + i]; return `<article><h3><span class="dotsd">${x.dev.map(d => `<i class="${d}"></i>`).join('')}</span>${x.t}</h3><ol>${x.s.map(s => `<li>${s.replaceAll('{A}', nm(st.kid)).replaceAll('{B}', nm(st.mate))}</li>`).join('')}</ol><button class="btn" data-duo="${i}" ${ok ? 'disabled' : ''}>${ok ? STAR + ' Geschafft' : 'Geschafft: Sterne für beide'}</button></article>`; }).join('')}</div>`;
+  $$('[data-mate]').forEach(b => b.onclick = () => { st.mate = b.dataset.mate; save(); duo(); });
+  $$('[data-duo]').forEach(b => b.onclick = () => { for (const k of [st.kid, st.mate]) { const o = st.done[k] ||= {}, id = 'duo' + b.dataset.duo; if (!o[id]) { o[id] = 1; st.stars[k] = (st.stars[k] || 0) + 1; } } save(); header(); A.cheer(); duo(); });
+}
 function together() {
   if (st.kids) {
-    view.innerHTML = `<section class="band dark kidband"><h1>Die Geräte-Band</h1><p>Tippe auf eine Kachel. Dann spielt sie mit. Noch mal tippen: Pause.</p><div id="mix"></div></section><section class="band"><h2>Mit den echten Geräten</h2><ol class="big"><li>Jeder nimmt sich ein Gerät.</li><li>Eine Person ist die Dirigentin oder der Dirigent und zählt: eins, zwei, drei, vier.</li><li>Erst spielt der K.O. II einen Beat. Dann kommt SEQTRAK dazu. Zum Schluss das <span class="nb">FM-1</span>.</li><li>Zeigt die Dirigentin oder der Dirigent auf dich, bist du ganz alleine dran. Solo!</li><li>Hand hoch heißt: alle Stopp.</li></ol></section>`; mixer($('#mix')); return;
+    view.innerHTML = `<section class="band dark kidband"><h1>Die Geräte-Band</h1><p>Tippe auf eine Kachel. Dann spielt sie mit. Noch mal tippen: Pause.</p><div id="mix"></div></section><section class="band"><h2>Mit den echten Geräten</h2><ol class="big"><li>Jeder nimmt sich ein Gerät.</li><li>Eine Person ist die Dirigentin oder der Dirigent und zählt: eins, zwei, drei, vier.</li><li>Erst spielt der K.O. II einen Beat. Dann kommt SEQTRAK dazu. Zum Schluss das <span class="nb">FM-1</span>.</li><li>Zeigt die Dirigentin oder der Dirigent auf dich, bist du ganz alleine dran. Solo!</li><li>Hand hoch heißt: alle Stopp.</li></ol></section><section class="band tint" id="duo"></section>`; duo(); mixer($('#mix')); return;
   }
   view.innerHTML = `<section class="band dark"><div class="split"><div><h1>Alle zusammen</h1><p>Ja, das ergibt Sinn: Die drei decken verschiedene Rollen ab und lassen sich per Klinke und MIDI verbinden. Probier die Rollenverteilung hier erst einmal aus.</p></div><div id="mix"></div></div></section>
 <section class="band"><h2>Wer macht was?</h2><div class="cols three">${ROLES.map(([d, r, t]) => `<div class="role ${d}"><h3>${DEV[d].name}</h3><b>${r}</b><p>${t}</p></div>`).join('')}</div></section>
-<section class="band tint"><h2>Setups</h2><p>Was steht vor dir?</p><div class="pick">${LIST.map(d => `<label class="tick"><input type="checkbox" id="has-${d.id}" value="${d.id}" checked> ${d.name}</label>`).join('')}</div><div id="setups"></div><p class="muted">Die Setups sind aus den Handbüchern abgeleitet, aber nicht an echten Geräten getestet. Beim FM-1 kann neuere Firmware anders heißen oder mehr können.</p></section>`;
+<section class="band"><h2>Einkaufsliste</h2><p>Hak ab, was du schon hast. Bei den Setups siehst du dann, was sofort geht.</p><ul class="shop">${SHOP.map(x => `<li><label><input type="checkbox" data-have="${x.id}" ${st.have[x.id] ? 'checked' : ''}><span><b>${x.t}</b>${x.opt ? ' <small>nur bei Bedarf</small>' : ''}<br>${x.d}</span></label></li>`).join('')}</ul><p class="muted">Das MIDI-Adapterkabel für SEQTRAK liegt dem Gerät bei. Achte bei MIDI-Kabeln auf „Typ A“: Typ B sieht gleich aus, ist aber anders verdrahtet.</p></section>
+<section class="band tint"><h2>Setups</h2>${fwPick()}<p>Was steht vor dir?</p><div class="pick">${LIST.map(d => `<label class="tick"><input type="checkbox" id="has-${d.id}" value="${d.id}" checked> ${d.name}</label>`).join('')}</div><div id="setups"></div><p class="muted">Die Setups sind aus den Handbüchern abgeleitet, aber nicht an echten Geräten getestet.</p></section>`;
   mixer($('#mix')); const open = new Set(['ohne-kabel']);
+  const ready = s => { const k = Object.entries(s.need); return !k.length ? '' : k.every(([a, n]) => SHOP.filter(x => x.kind === a && st.have[x.id]).length >= n) ? ', Kabel da' : ', Kabel fehlt'; };
   const draw = () => { const has = $$('.pick input:checked').map(x => x.value), l = SETUPS.filter(s => s.dev.every(d => has.includes(d)));
-    $('#setups').innerHTML = l.map(s => `<details ${open.has(s.id) ? 'open' : ''} data-id="${s.id}"><summary><span class="dotsd">${s.dev.map(d => `<i class="${d}"></i>`).join('')}</span><b>${s.t}</b><small>${s.level}</small></summary><p>${s.d}</p>${s.wires.length ? wires(s) : ''}<div class="setup"><div><h3>Kabel</h3><ul>${s.cables.map(c => `<li>${c}</li>`).join('')}</ul><h3>Aufpassen</h3><p>${s.watch}</p></div><ol>${s.steps.map(([d, c, t]) => `<li>${d ? `<span class="tag ${d}">${DEV[d].name}</span>` : ''}<span>${t}</span>${c ? `<div class="chips">${chips(d, c)}</div>` : ''}</li>`).join('')}</ol></div></details>`).join('') || '<p>Wähle mindestens zwei Geräte aus.</p>';
+    $('#setups').innerHTML = l.map(s => `<details ${open.has(s.id) ? 'open' : ''} data-id="${s.id}"><summary><span class="dotsd">${s.dev.map(d => `<i class="${d}"></i>`).join('')}</span><b>${s.t}</b><small>${s.level}${ready(s)}</small></summary><p>${s.d}</p>${s.wires.length ? wires(s) : ''}<div class="setup"><div><h3>Kabel</h3><ul>${s.cables.map(c => `<li>${c}</li>`).join('')}</ul><h3>Aufpassen</h3><p>${s.watch}</p></div><ol>${s.steps.filter(x => fits({ fw: x[3] })).map(([d, c, t]) => `<li>${d ? `<span class="tag ${d}">${DEV[d].name}</span>` : ''}<span>${t}</span>${c ? `<div class="chips">${chips(d, c)}</div>` : ''}</li>`).join('')}</ol></div></details>`).join('') || '<p>Wähle mindestens zwei Geräte aus.</p>';
     $$('#setups details').forEach(x => x.ontoggle = () => x.open ? open.add(x.dataset.id) : open.delete(x.dataset.id)); };
-  $$('.pick input').forEach(x => x.onchange = draw); draw();
+  $$('.pick input').forEach(x => x.onchange = draw); onFw(draw); $$('[data-have]').forEach(x => x.onchange = () => { st.have[x.dataset.have] = x.checked; save(); draw(); }); draw();
 }
 
 /* ---------- Üben und Spiele ---------- */

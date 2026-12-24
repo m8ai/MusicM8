@@ -127,6 +127,29 @@ export default {
       { t: 'Wisch über REPEATER. Sto-sto-stotter!', do: 'rep~' },
       { t: 'Wisch über HIGH PASS. Wo ist der Bass hin?', do: 'hpf~' },
       { t: 'PLAY macht Stopp.', do: 'play' }] },
+    { t: 'Rock-Beat bauen', pro: 1, s: [
+      { t: 'Halte PROJECT und drück Taste 5. Hier ist Platz.', do: 'project+d5' },
+      { t: 'KICK auf 1 und 9. War die 1 schon an? Dann ist sie jetzt aus, drück sie noch mal.', do: 'kick d1 d9' },
+      { t: 'SNARE auf 5 und 13.', do: 'snare d5 d13' },
+      { t: 'HAT 1 auf alle ungeraden Zahlen.', do: 'hat1 d1 d3 d5 d7 d9 d11 d13 d15' },
+      { t: 'PLAY. Setz noch einen KICK auf 11. Merkst du, wie es rollt?', do: 'play kick d11' },
+      { t: 'Verändere zwei Lichter, bis es dein eigener Beat ist. Dann Stopp.', do: '@drum @drum play' }] },
+    { t: 'Wirbel und Zufall', pro: 1, s: [
+      { t: 'Starte einen Beat und wähle HAT 1.', do: 'play hat1' },
+      { t: 'Halte ein Licht zwei Sekunden. In der anderen Reihe leuchten Tasten: Sie machen aus einem Schlag zwei, drei oder vier.', do: 'd1! d10' },
+      { t: 'Halte ein anderes Licht und drück MUTE. Jetzt spielt es nur noch manchmal.', do: 'd5+mute' },
+      { t: 'Hör vier Runden genau zu. Wann fehlt der Schlag? Dann Stopp.', do: 'play' }] },
+    { t: 'Akkorde spielen', pro: 1, s: [
+      { t: 'Wähle SYNTH 1. Dreh den zweiten SOUND-Knopf, bis eine Taste mehrere Töne zugleich spielt.', do: 'syn1 sk2~ s1' },
+      { t: 'Spiel die Tasten 1, 4, 5 und wieder 1. So gehen sehr viele Lieder.', do: 's1 s4 s5 s1' },
+      { t: 'Nimm deine Reihenfolge auf.', do: 'rec s1 s4 s5 s1' },
+      { t: 'Roter Punkt aus und anhören. Dann Stopp.', do: 'rec play' }] },
+    { t: 'Bau einen ganzen Song', pro: 1, s: [
+      { t: 'Halte ALL und drück PROJECT. Jede Taste ist jetzt ein Teil von deinem Song.', do: 'all+project' },
+      { t: 'Drück Taste 2. Das ist eine Kopie von Teil eins.', do: 'd2' },
+      { t: 'Mach Teil zwei anders: Dreh an SYNTH 1 und schalte HAT 1 stumm.', do: 'syn1~ mute+hat1' },
+      { t: 'PLAY spielt alle Teile nacheinander.', do: 'play' },
+      { t: 'Stopp. Zweimal ALL und PROJECT führt zurück.', do: 'play all+project all+project' }] },
   ],
   cheats: [
     ['Projekt und Tempo', [['play!', 'Ein- und ausschalten (2 Sekunden)'], ['project+d1', 'Projekt 1–8 wählen, speichert automatisch'], ['bpmup+all~', 'Tempo mit ALL drehen'], ['bpmup+bpmdn', 'Tempo zurück auf den Wert beim Laden'], ['all+bpmup', 'Metronom ein/aus'], ['swing+all~', 'Swing dosieren'], ['all+play', 'Akkustand anzeigen']]],

@@ -162,15 +162,17 @@ function sqSim(panel, msg) {
 
 /* ---------- FM-1 ---------- */
 export const VOICES = [['E-PIANO', { ratio: 1, index: 1.3, r: .5 }], ['GLOCKE', { ratio: 3.5, index: 2.6, r: 1.2 }], ['BASS', { ratio: 1, index: 3.4, r: .12 }], ['BLECH', { ratio: 1, index: 4.5, a: .06, r: .2 }], ['ORGEL', { ratio: 2, index: .9, r: .06 }], ['MARIMBA', { ratio: 4, index: 1.1, r: .3 }], ['GRUSEL', { ratio: 1.41, index: 5, a: .25, r: 1 }], ['SPIELUHR', { ratio: 7, index: 1.4, r: .7 }]];
-function fmSim(panel, msg) {
-  const m = modKeys(panel, []); const hold = {}; let vi = 0, alg = 0, oct = 0, tr = 0, bpm = 100, mode = '', arp = [], arpOn = false, seq = [], seqOn = false, rec = false, page = 1, pop;
+function fmSim(panel, msg, { fw = 15 } = {}) {
+  const m = modKeys(panel, []); const hold = {}; let vi = 0, alg = 0, oct = 0, tr = 0, bpm = 100, mode = '', arp = [], arpOn = false, seq = [], seqOn = false, rec = false, page = 1, pop, cur = 0, grp = 0, voiceT = 0;
+  const MAX = fw > 15 ? 64 : 16, last = () => { let n = seq.length; while (n && seq[n - 1] == null) n--; return Math.max(1, n); };
+  const pages = () => mode === 'GLO' && fw > 15 ? 5 : mode === 'SEQ' ? 3 : mode === 'EDIT' ? 6 : 2;
   const opt = () => ({ ...VOICES[vi][1], index: VOICES[vi][1].index * (1 + alg * .12), v: .45 }), midi = n => 53 + n + oct * 12 + tr;
   const popup = s => { panel.text('lcd', s); clearTimeout(pop); pop = setTimeout(() => panel.text('lcd', ''), 1300); };
-  const head = () => { panel.text('l1', String(vi + 1).padStart(3, '0') + ' ' + VOICES[vi][0]); panel.text('l2', mode ? `${page}/2 ${mode}` : 'Home'); };
+  const head = () => { panel.text('l1', String(vi + 1).padStart(3, '0') + ' ' + VOICES[vi][0]); panel.text('l2', mode ? `${page}/${pages()} ${mode}` : 'Home'); };
   const BTN = ['fx', 'env', 'lfo', 'edit', 'glo'];
-  const leds = () => { BTN.forEach(b => panel.lit(b, mode.toLowerCase() === b ? YEL : null)); panel.lit('arp', arpOn ? YEL : null); panel.lit('seq', seqOn ? YEL : null); panel.lit('rec', rec ? RED : null); panel.lit('play', seqOn && A.clock.on ? GRN : null); for (let i = 0; i < 27; i++) panel.lit('n' + i, arpOn && arp.includes(i) || seqOn && seq[i] ? YEL : null); };
+  const leds = () => { BTN.forEach(b => panel.lit(b, mode.toLowerCase() === b ? YEL : null)); panel.lit('arp', arpOn ? YEL : null); panel.lit('seq', seqOn ? YEL : null); panel.lit('rec', rec ? RED : null); panel.lit('play', seqOn && A.clock.on ? GRN : null); for (let i = 0; i < 27; i++) panel.lit('n' + i, arpOn && arp.includes(i) || seqOn && i < 16 && seq[i + (cur >> 4) * 16] != null ? YEL : null); };
   const blink = n => { panel.lit('n' + n, '#fff'); setTimeout(leds, 110); };
-  const run = () => { A.clock.bpm = bpm; A.clock.start((s, t, raw) => { if (arpOn && arp.length && raw % 2 === 0) { const l = [...arp].sort((a, b) => a - b), n = l[raw / 2 % l.length]; A.fm(midi(n), t, .16, opt()); } if (seqOn && !rec && raw % 2 === 0) { const n = seq[raw / 2 % Math.max(1, seq.length)]; if (n != null) A.fm(midi(n), t, .16, opt()); } }, raw => { if (raw % 2) return; if (arpOn && arp.length) blink([...arp].sort((a, b) => a - b)[raw / 2 % arp.length]); if (seqOn && !rec && seq.length) blink(raw / 2 % seq.length); }, 1e9); leds(); };
+  let from = 0; const run = () => { from = fw > 15 && seqOn ? cur : 0; A.clock.bpm = bpm; A.clock.start((s, t, raw) => { if (arpOn && arp.length && raw % 2 === 0) { const l = [...arp].sort((a, b) => a - b), n = l[raw / 2 % l.length]; A.fm(midi(n), t, .16, opt()); } if (seqOn && !rec && raw % 2 === 0) { const n = seq[(raw / 2 + from) % last()]; if (n != null) A.fm(midi(n), t, .16, opt()); } }, raw => { if (raw % 2) return; if (arpOn && arp.length) blink([...arp].sort((a, b) => a - b)[raw / 2 % arp.length]); if (seqOn && !rec && seq.length) blink((raw / 2 + from) % last() % 16); }, 1e9); leds(); };
   let raf; const buf = new Uint8Array(1024); const draw = () => { if (!panel.el.isConnected && raf) return; raf = requestAnimationFrame(draw); const an = A.analyser(); if (!an) return; an.getByteTimeDomainData(buf); let d = ''; for (let i = 0; i < 104; i++) d += (i ? 'L' : 'M') + (282 + i * 2) + ' ' + (165 - (buf[i * 5] - 128) * .75).toFixed(1); panel.wave(d); }; setTimeout(draw, 50);
   head(); leds();
   const go = (name, id) => { mode = mode === name ? '' : name; page = 1; head(); leds(); };
@@ -181,29 +183,30 @@ function fmSim(panel, msg) {
         const n = +id.slice(1);
         if (mode === 'EDIT' && [1, 3, 5, 8, 10, 13, 15, 17, 20, 22].includes(n)) { popup({ 1: 'OP1', 3: 'OP2', 5: 'OP3', 8: 'OP4', 10: 'OP5', 13: 'OP6', 15: 'PITCH', 17: 'GLOBE', 20: 'MONO', 22: 'POLY' }[n]); panel.lit(id, YEL); return; }
         if (arpOn) { arp = arp.includes(n) ? arp.filter(x => x !== n) : [...arp, n]; if (!A.clock.on) run(); leds(); return; }
-        if (seqOn && rec) { if (seq.length < 16) seq.push(n); popup(`Step ${seq.length}`); leds(); }
+        if (seqOn && rec) { if (cur < MAX) seq[cur++] = n; popup(`Step ${cur}`); leds(); }
         hold[id]?.(); hold[id] = A.fm(midi(n), 0, .4, { ...opt(), hold: true }); panel.lit(id, YEL); if (h) setTimeout(() => { hold[id]?.(); }, 900); return;
       }
       if (h) { m.down(id, true); }
       if (id === 'octm' || id === 'octp') { const o = id === 'octm' ? 'octp' : 'octm'; if (m.has(o)) { oct = tr = 0; m.clear(); popup('Reset'); return; } if (!h) oct = Math.min(3, Math.max(-3, oct + (id === 'octp' ? 1 : -1))); m.down(id, h); popup('Oktave ' + (oct > 0 ? '+' : '') + oct); return; }
       if (id === 'arp') { if (seqOn) { popup('Erst SEQ aus'); return; } arpOn = !arpOn; mode = arpOn ? 'ARP' : ''; page = 1; if (!arpOn) { A.clock.stop(); arp = []; } head(); leds(); return; }
       if (id === 'seq') { if (arpOn) { popup('Erst ARP aus'); return; } seqOn = !seqOn; mode = seqOn ? 'SEQ' : ''; page = 1; rec = false; if (!seqOn) A.clock.stop(); head(); leds(); return; }
-      if (id === 'rec') { if (!seqOn) { popup('Erst SEQ an'); return; } rec = !rec; if (rec) { seq = []; A.clock.stop(); popup('Aufnahme'); } else run(); leds(); return; }
+      if (id === 'rec') { if (!seqOn) { popup('Erst SEQ an'); return; } rec = !rec; cur = 0; if (rec) { seq = []; A.clock.stop(); popup('Aufnahme'); } else run(); leds(); return; }
       if (id === 'play') { if (!seqOn) { popup('Erst SEQ an'); return; } rec = false; A.clock.on ? A.clock.stop() : run(); leds(); return; }
-      if (BTN.includes(id)) go(id.toUpperCase()); if (id === 'home') { mode = ''; head(); leds(); } if (id === 'save') popup('Halten: sichern'); if (id === 'sel') popup(mode === 'FX' ? 'Gegriffen' : 'Nur bei FX');
+      if (BTN.includes(id)) go(id.toUpperCase()); if (id === 'home') { mode = ''; head(); leds(); } if (id === 'save') popup(fw > 15 ? 'ALL Globe Preset' : 'Halten: sichern'); if (id === 'sel') popup(mode === 'FX' ? 'Gegriffen' : 'Nur bei FX');
     },
     up(id) { m.up(id); if (hold[id]) { hold[id](); delete hold[id]; } if (id[0] === 'n') leds(); },
     turn(id, d) {
       const s = Math.sign(d);
       if (id === 'master') { vol = Math.min(1, Math.max(.05, vol + d * .04)); A.volume(vol); popup('Volume ' + Math.round(vol * 100)); }
-      if (id === 'presets') { vi = (vi + s + 8) % 8; head(); popup(VOICES[vi][0]); }
-      if (id === 'algo') { if (m.has('octm') || m.has('octp')) { tr = Math.min(12, Math.max(-12, tr + s)); popup('Transpose ' + tr); m.clear(); } else { alg = (alg + s + 32) % 32; popup('Algo ' + String(alg + 1).padStart(2, '0')); } }
-      if (id === 'select') { page = s > 0 ? 2 : 1; head(); if (mode === 'FX') popup(['Filter', 'Reverb', 'Delay', 'Distortion', 'Chorus', 'Phaser'][Math.abs(m.fx = (m.fx || 0) + s) % 6]); }
-      if (id === 'k4' && (arpOn || seqOn) && page === 1) { bpm = Math.min(300, Math.max(30, bpm + d * 3)); A.clock.bpm = bpm; popup(bpm + ' BPM'); }
-      else if (id === 'k2' && seqOn && page === 1) { seq = []; popup('Pattern leer'); leds(); }
+      if (id === 'presets') { vi = (vi + s + 8) % 8; head(); popup(VOICES[vi][0]); voiceT = Date.now(); }
+      if (id === 'algo') { if (m.has('octm') || m.has('octp')) { tr = Math.min(12, Math.max(-12, tr + s)); popup('Transpose ' + tr); m.clear(); } else if (fw > 15 && mode === 'FX') { grp = (grp + s + 128) % 128; popup('FX' + String(grp + 1).padStart(3, '0')); } else if (fw > 15 && seqOn) { if (A.clock.on) popup('Erst stoppen'); else { cur = Math.min(MAX - 1, Math.max(0, cur + s)); popup('Step ' + (cur + 1)); leds(); } } else { alg = (alg + s + 32) % 32; popup('Algo ' + String(alg + 1).padStart(2, '0')); } }
+      if (id === 'select') { page = Math.min(pages(), Math.max(1, page + s)); head(); if (mode === 'GLO' && page === 5) popup('Version V16'); if (mode === 'FX') popup(['Filter', 'Reverb', 'Delay', 'Distortion', 'Chorus', 'Phaser'][Math.abs(m.fx = (m.fx || 0) + s) % 6]); }
+      if (fw > 15 && /^k\d/.test(id) && Date.now() - voiceT < 3000 && !seqOn) { voiceT = Date.now(); popup(['MIDI Ch', 'Level', 'Pan', 'On/Off'][id[1] - 1]); return; }
+      if (id === 'k4' && arpOn && page === 1 || id === 'k3' && seqOn && page === 2) { bpm = Math.min(300, Math.max(30, bpm + d * 3)); A.clock.bpm = bpm; popup(bpm + ' BPM'); }
+      else if (id === 'k2' && seqOn && page === 1) { seq = []; cur = 0; popup('Pattern leer'); leds(); }
       else if (/^k\d/.test(id)) popup(mode ? `${mode} ${id[1]}` : 'Erst Modus');
     },
     slide() {}, release: m.clear, stop() { A.clock.stop(); arp = []; }, off() { cancelAnimationFrame(raf); raf = 0; Object.values(hold).forEach(f => f()); },
   };
 }
-export const createSim = (dev, panel, msg) => ({ ep: epSim, sq: sqSim, fm: fmSim })[dev](panel, msg);
+export const createSim = (dev, panel, msg, opts) => ({ ep: epSim, sq: sqSim, fm: fmSim })[dev](panel, msg, opts);

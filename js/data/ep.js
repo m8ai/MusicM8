@@ -2,7 +2,7 @@
 export default {
   id: 'ep', slug: 'ep-133', name: 'EP-133 K.O. II', maker: 'Teenage Engineering', kind: 'Sampler und Beat-Maschine',
   intro: 'Nimmt Geräusche auf, legt sie auf Pads und baut daraus Beats. 9 Projekte, 4 Gruppen mit je 12 Pads, 999 Speicherplätze für Sounds.',
-  kidIntro: 'Der K.O. II sammelt Geräusche. Du drückst ein Pad und es macht Bumm!',
+  kidIntro: 'Der K.O. II sammelt Geräusche. Jedes kommt auf ein Pad, und aus Pads baust du Beats.',
   play: 'Tippe die Pads an. RECORD einmal antippen heißt hier „gedrückt halten“: Das nächste Pad landet auf dem angezeigten Step. Mit − und + wanderst du weiter, PLAY spielt ab. KEYS macht aus dem letzten Pad eine Tonleiter, der Fader filtert.',
   source: ['Offizieller Guide von Teenage Engineering', 'https://teenage.engineering/guides/ep-133'],
   names: {
@@ -134,6 +134,32 @@ export default {
       { t: 'Halte FX fest und drück ein Pad.', do: 'fx+@pads' },
       { t: 'Probier drei andere Pads. Welches ist am lustigsten?', do: 'fx+@pads fx+@pads fx+@pads' },
       { t: 'PLAY macht Stopp.', do: 'play' }] },
+    { t: 'Disco-Beat bauen', pro: 1, s: [
+      { t: 'Halte SHIFT und drück A. Jetzt hast du ein leeres Blatt für deinen Beat.', do: 'main shift+gA' },
+      { t: 'Im Display steht 1.1.1, der erste Schlag. Such das Pad mit dem tiefen Bumm. Halte RECORD und drück es.', do: '@pads rec+@pads', lcd: '1.1.1' },
+      { t: 'Viermal Plus bringt dich zu Schlag zwei. Setz hier dasselbe Pad.', do: 'plus plus plus plus rec+@pads', lcd: '1.2.1' },
+      { t: 'Mach dasselbe für Schlag drei und vier.', do: 'plus plus plus plus rec+@pads plus plus plus plus rec+@pads' },
+      { t: 'Drück PLAY. Das ist der Beat aus fast jedem Disco-Lied.', do: 'play' },
+      { t: 'Halte RECORD und spiel auf Schlag zwei und vier ein Klatschen dazu. Dann Stopp.', do: 'rec+@pads play' }] },
+    { t: 'Schlagzeug aus dem Kinderzimmer', pro: 1, s: [
+      { t: 'Drück D und dann SAMPLE.', do: 'gD sample' },
+      { t: 'Halte ein Pad und klopf auf den Tisch. Das ist deine große Trommel.', do: '@pads!' },
+      { t: 'Halte ein anderes Pad und klatsch.', do: '@pads!' },
+      { t: 'Noch ein Pad: Mach mit dem Mund „ts“.', do: '@pads!' },
+      { t: 'Zurück mit MAIN. Rote Taste, PLAY, bis vier zählen und spielen.', do: 'main rec play @pads @pads @pads @pads' },
+      { t: 'Rote Taste, anhören, dann Stopp.', do: 'rec play' }] },
+    { t: 'Erfinde eine Melodie', pro: 1, s: [
+      { t: 'Drück C und such ein Pad, das einen Ton spielt.', do: 'gC @pads' },
+      { t: 'KEYS macht aus diesem einen Ton eine ganze Tonleiter.', do: 'keys @pads @pads @pads' },
+      { t: 'Halte KEYS und drück Plus. Jetzt ist alles höher.', do: 'keys+plus' },
+      { t: 'Erfinde eine Melodie aus nur vier Tönen. Spiel sie, bis du sie auswendig kannst.', do: '@pads @pads @pads @pads' },
+      { t: 'Nimm sie auf: rote Taste, PLAY, bis vier zählen.', do: 'rec play @pads @pads @pads @pads' },
+      { t: 'Rote Taste und zuhören. PLAY macht Stopp.', do: 'rec play' }] },
+    { t: 'Ein Song mit zwei Teilen', pro: 1, s: [
+      { t: 'Du brauchst einen fertigen Beat. Halte SHIFT und drück MAIN: Der K.O. II macht eine Kopie davon.', do: 'shift+main' },
+      { t: 'Starte die Kopie. Halte RECORD und spiel etwas dazu.', do: 'play rec+@pads' },
+      { t: 'Halte MAIN und drück Minus: Teil eins. MAIN und Plus: Teil zwei.', do: 'main+minus main+plus' },
+      { t: 'Welcher Teil ist die Strophe, welcher der Refrain? Wechsle hin und her. Dann Stopp.', do: 'main+minus main+plus play' }] },
   ],
   cheats: [
     ['Projekte und Szenen', [['main+p1', 'Projekt 1–9 wählen'], ['main+plus', 'Szene wechseln (oder Nummer tippen)'], ['shift+main', 'Commit: Szene sichern und als Kopie weiterbauen'], ['gA+plus', 'Pattern der Gruppe wechseln'], ['shift+gA', 'Nächstes leeres Pattern'], ['main+penter', 'Songliste öffnen'], ['shift+play', 'In der Songliste: Song von vorn'], ['main+tempo', 'Taktart der Szene ändern']]],

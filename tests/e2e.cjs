@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   const shot = async n => shots && p.screenshot({ path: `${shots}/${n}.png`, fullPage: true });
   const go = async h => { await p.goto(base + '/#' + h); await p.waitForTimeout(150); };
   await go('start'); await shot('start');
-  const N = { gross: { 'ep-133': 10, seqtrak: 10, 'fm-1': 8 }, kind: { 'ep-133': 4, seqtrak: 5, 'fm-1': 4 } };
+  const N = { gross: { 'ep-133': 10, seqtrak: 10, 'fm-1': 13 }, kind: { 'ep-133': 8, seqtrak: 9, 'fm-1': 8 } };
   for (const mode of ['gross', 'kind'].filter(m => m === part)) {
     if (mode === 'kind') { await go('start'); await p.click('#mode'); await shot('kinder-start'); }
     for (const [slug, n] of Object.entries(N[mode])) {
@@ -27,11 +27,19 @@ const { chromium } = require('playwright');
         }
         if (!await p.$('.fin')) bad.push(`${mode} ${slug} ${l}: kein Abschluss`);
       }
-      await go(slug); const done = await p.$$eval('.lessons a.done', a => a.length); if (done !== n) bad.push(`${mode} ${slug}: ${done}/${n} gespeichert`);
+      await go(slug); const done = await p.$$eval('.lessons a.done', a => a.length), want = mode === 'gross' && slug === 'fm-1' ? 11 : n; if (done !== want) bad.push(`${mode} ${slug}: ${done}/${want} gespeichert`);
     }
     for (const h of ['zusammen', 'spielen']) { await go(h); await shot(`${mode}-${h}`); }
   }
-  if (part === 'kind') { const stars = await p.evaluate(() => JSON.parse(localStorage.musicm8).stars.fuchs); if (stars !== 13) bad.push('Sterne: ' + stars); }
+  if (part === 'kind') { const stars = await p.evaluate(() => JSON.parse(localStorage.musicm8).stars.fuchs); if (stars !== 25) bad.push('Sterne: ' + stars);
+    await go('zusammen'); await p.click('[data-mate="wal"]'); await p.click('[data-duo="0"]'); const two = await p.evaluate(() => { const s = JSON.parse(localStorage.musicm8).stars; return [s.fuchs, s.wal].join(); }); if (two !== '26,1' || !await p.isDisabled('[data-duo="0"]')) bad.push('Zu zweit: ' + two); }
+  if (part === 'gross') {
+    // Firmware-Wahl tauscht Lektionen und Setup-Schritte, die Einkaufsliste ändert den Kabelstatus.
+    const names = () => p.$$eval('.lessons b', b => b.map(x => x.textContent)); await go('fm-1'); const neu = await names(); await p.click('.seg label:last-child'); const alt = await names();
+    if (neu.length !== 11 || neu[3] !== 'Sequencer mit 64 Steps') bad.push('V16-Kurs: ' + neu); if (alt.length !== 8 || alt[3] !== 'Sequencer' || alt[7] !== 'Speichern und aufräumen') bad.push('V15-Kurs: ' + alt); await shot('fm-v15');
+    await go('zusammen'); const st = id => p.$eval(`#setups [data-id="${id}"] summary small`, x => x.textContent); const a = await st('ko-spielt-fm1'); await p.check('[data-have=stereo1]'); const b1 = await st('fm1-sampeln'), b2 = await st('ko-spielt-fm1'); await p.check('[data-have=stereo2]'); const c = await st('ko-spielt-fm1');
+    if (![a.includes('fehlt'), b1.includes('da'), b2.includes('fehlt'), c.includes('da')].every(Boolean)) bad.push('Einkaufsliste: ' + [a, b1, b2, c]);
+  }
   if (part === 'klang') {
     // Erzeugt jede Ansicht wirklich Ton? Misst den Ausschlag am Analyser.
     const peak = () => p.evaluate(async () => { const A = await import('./js/audio.js'), b = new Uint8Array(1024); let m = 0; for (let i = 0; i < 165; i++) { A.analyser()?.getByteTimeDomainData(b); for (const x of b) m = Math.max(m, Math.abs(x - 128)); await new Promise(r => setTimeout(r, 15)); } return m; });
